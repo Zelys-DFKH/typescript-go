@@ -59,3 +59,46 @@ import { } from "pkg/unstable//**/";`
 		},
 	})
 }
+
+// Variant of TestPathCompletionsPackageJsonExportsExactSubpathPrefix that places the cursor
+// after two trailing separators (e.g. "pkg/unstable//"). The extra slash must not cause the
+// prefix check to fail silently and drop all completions.
+func TestPathCompletionsPackageJsonExportsExactSubpathPrefixDoubleSlash(t *testing.T) {
+	t.Parallel()
+	defer testutil.RecoverAndFail(t, "Panic on fourslash test")
+	const content = `// @module: node18
+// @Filename: /node_modules/pkg/package.json
+{
+  "name": "pkg",
+  "exports": {
+    "./unstable/sync":  { "default": "./dist/sync.js" },
+    "./unstable/async": { "default": "./dist/async.js" },
+    "./unstable/ast":   { "default": "./dist/ast.js" }
+  }
+}
+// @Filename: /node_modules/pkg/dist/sync.d.ts
+export const sync = 0;
+// @Filename: /node_modules/pkg/dist/async.d.ts
+export const async = 0;
+// @Filename: /node_modules/pkg/dist/ast.d.ts
+export const ast = 0;
+// @Filename: /index.mts
+import { } from "pkg/unstable///**/";`
+	f, done := fourslash.NewFourslash(t, nil /*capabilities*/, content)
+	defer done()
+	f.VerifyCompletions(t, "", &fourslash.CompletionsExpectedList{
+		IsIncomplete: false,
+		ItemDefaults: &fourslash.CompletionsExpectedItemDefaults{
+			CommitCharacters: &[]string{},
+			EditRange:        Ignored,
+		},
+		Items: &fourslash.CompletionsExpectedItems{
+			Includes: []fourslash.CompletionsExpectedItem{
+				"sync",
+				"async",
+				"ast",
+			},
+			Excludes: []string{"unstable/sync", "unstable/async", "unstable/ast"},
+		},
+	})
+}

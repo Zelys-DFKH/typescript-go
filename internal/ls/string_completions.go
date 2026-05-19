@@ -1467,15 +1467,19 @@ func (l *LanguageService) getCompletionsForPathMapping(
 	program *compiler.Program,
 ) []moduleCompletionNameAndKind {
 	justPathMappingName := func(name string, kind moduleCompletionKind, extension string) []moduleCompletionNameAndKind {
-		if strings.HasPrefix(name, fragment) {
+		// When fragment ends with '/', the cursor is right after a directory separator and no
+		// replacement span will be set (textRange = nil), so the name is inserted verbatim at the
+		// cursor. Normalize multiple trailing separators to one before the prefix check so that
+		// e.g. "pkg/unstable//" still matches "pkg/unstable/sync". Then strip the prefix so the
+		// completion doesn't duplicate already-typed path components.
+		checkFragment := fragment
+		if tspath.HasTrailingDirectorySeparator(fragment) {
+			checkFragment = tspath.RemoveTrailingDirectorySeparators(fragment) + "/"
+		}
+		if strings.HasPrefix(name, checkFragment) {
 			completionName := name
-			// When fragment ends with '/', the cursor is right after a directory separator
-			// and no replacement span will be set (textRange = nil), so the name is inserted
-			// verbatim at the cursor. Strip the already-traversed prefix so the completion
-			// doesn't duplicate path components already present in the import string.
-			// e.g. fragment="unstable/" + name="unstable/sync" -> insert "sync", not "unstable/sync"
 			if tspath.HasTrailingDirectorySeparator(fragment) {
-				completionName = name[len(fragment):]
+				completionName = name[len(checkFragment):]
 				if completionName == "" {
 					return nil
 				}
